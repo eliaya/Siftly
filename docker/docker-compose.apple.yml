@@ -1,0 +1,38 @@
+# Local stack for Apple's container runtime, driven by opossum:
+#   opossum -f docker/docker-compose.apple.yml up --build
+# Production (Docker): see docker-compose.yml.
+name: siftly
+
+services:
+  app:
+    image: siftly:local
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      # Localhost only: Siftly has no auth unless SIFTLY_USERNAME/PASSWORD are set.
+      - "127.0.0.1:${SIFTLY_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: file:/data/siftly.db
+      ANTHROPIC_CLI_KEY:
+      ANTHROPIC_API_KEY:
+      ANTHROPIC_BASE_URL:
+      MINIMAX_API_KEY:
+      MINIMAX_BASE_URL:
+      OPENAI_API_KEY:
+      OPENAI_BASE_URL:
+      SIFTLY_USERNAME:
+      SIFTLY_PASSWORD:
+      AUTO_CATEGORIZE_AFTER_IMPORT:
+    volumes:
+      - siftly_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/stats').then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  siftly_data:

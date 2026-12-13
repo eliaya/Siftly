@@ -1,0 +1,14 @@
+.git
+.github
+.claude
+node_modules
+.next
+app/generated
+coverage
+promo-video
+nohup.out
+*.log
+**/*.db
+**/*.db-journal
+.env*
+!.env.example

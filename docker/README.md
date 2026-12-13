@@ -2,7 +2,8 @@
 
 ## Prerequisites
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (includes Docker Compose)
+- **Production / any OS:** [Docker](https://www.docker.com/) with Compose (Docker Desktop includes it)
+- **Local on Apple silicon (optional):** Apple's [`container`](https://github.com/apple/container) runtime and [`opossum`](https://github.com/suruseas/opossum) — see [Local with Apple container](#local-with-apple-container-opossum)
 
 ---
 
@@ -30,6 +31,38 @@ On subsequent starts (no code changes):
 docker compose up
 ```
 
+Compose variables (all optional, set in `docker/.env` or the shell):
+
+| Variable | Default | Description |
+|---|---|---|
+| `SIFTLY_PORT` | `3000` | Host port |
+| `SIFTLY_BIND` | `0.0.0.0` | Host interface (production file). Use `127.0.0.1` behind a reverse proxy |
+| `SIFTLY_IMAGE` / `SIFTLY_TAG` | `siftly` / `latest` | Image to build or pull, e.g. `SIFTLY_IMAGE=ghcr.io/<owner>/siftly` |
+
+For `docker stack deploy`, `.env` is not read: render it first with
+`docker compose -f docker-compose.yml config | docker stack deploy -c - siftly`
+(and use a registry `SIFTLY_IMAGE`, since Swarm ignores `build:`).
+
+---
+
+## Local with Apple container (opossum)
+
+```bash
+cd docker
+cp ../.env.example .env        # optional: API keys, Basic Auth
+opossum -f docker-compose.apple.yml up --build
+```
+
+App is available at **http://localhost:3000** (bound to `127.0.0.1` only). If the port is taken, run with `SIFTLY_PORT=3100`.
+
+```bash
+opossum -f docker-compose.apple.yml logs     # logs
+opossum -f docker-compose.apple.yml down     # stop; data volume is kept
+opossum -f docker-compose.apple.yml destroy  # remove containers, volume and image
+```
+
+If the build runs out of memory, give Apple's builder more: `container builder delete --force && container builder start --cpus 4 --memory 8g` (this affects every project that uses the builder).
+
 ---
 
 ## Environment Variables
@@ -38,7 +71,7 @@ The `docker/.env` file is loaded automatically by Compose and is gitignored — 
 
 | Variable | Required | Description |
 |---|---|---|
-| `DATABASE_URL` | Yes | SQLite path inside the container. Keep as `file:/data/dev.db` |
+| `DATABASE_URL` | No | Set by the compose files to `file:/data/siftly.db` (the volume). Don't override it |
 | `ANTHROPIC_CLI_KEY` | No* | Claude CLI OAuth token — use if you have a Claude subscription (see below) |
 | `ANTHROPIC_API_KEY` | No* | Regular Anthropic API key — get one at console.anthropic.com |
 | `ANTHROPIC_BASE_URL` | No | Override to point at a local proxy |
@@ -109,7 +142,7 @@ docker compose up        →  prisma migrate deploy  (applies pending migrations
 The SQLite database is stored in a named Docker volume:
 
 ```
-siftly_data  →  /data/dev.db  (inside the container)
+siftly_data  →  /data/siftly.db  (inside the container)
 ```
 
 The volume persists across `docker compose down` and restarts. Your bookmarks are safe.
@@ -118,9 +151,9 @@ The volume persists across `docker compose down` and restarts. Your bookmarks ar
 
 ```bash
 docker run --rm \
-  -v siftly_docker_siftly_data:/data \
+  -v siftly_siftly_data:/data \
   -v $(pwd):/backup \
-  alpine cp /data/dev.db /backup/siftly-backup.db
+  alpine cp /data/siftly.db /backup/siftly-backup.db
 ```
 
 **To wipe everything and start fresh:**
@@ -168,7 +201,8 @@ docker compose exec app node_modules/.bin/prisma studio
 ```
 docker/
   Dockerfile            # Multi-stage build: deps + build → lean runner image
-  docker-compose.yml    # Service definition, volume, port mapping
+  docker-compose.yml    # Production (Docker): service, volume, port mapping
+  docker-compose.apple.yml  # Local (Apple container + opossum), localhost only
   docker-entrypoint.sh  # Runs prisma migrate deploy then next start on boot
   .env                  # Your local secrets (gitignored — never committed)
   README.md             # This file
