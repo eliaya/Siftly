@@ -10,8 +10,9 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
     ports:
-      # Localhost only: Siftly has no auth unless SIFTLY_USERNAME/PASSWORD are set.
-      - "127.0.0.1:${SIFTLY_PORT:-3000}:3000"
+      # Listens on all interfaces; Siftly has no auth unless SIFTLY_USERNAME/PASSWORD are set.
+      # Set SIFTLY_BIND=127.0.0.1 for localhost only.
+      - "${SIFTLY_BIND:-0.0.0.0}:${SIFTLY_PORT:-3000}:3000"
     environment:
       DATABASE_URL: file:/data/siftly.db
       ANTHROPIC_CLI_KEY:

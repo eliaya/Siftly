@@ -36,7 +36,7 @@ Compose variables (all optional, set in `docker/.env` or the shell):
 | Variable | Default | Description |
 |---|---|---|
 | `SIFTLY_PORT` | `3000` | Host port |
-| `SIFTLY_BIND` | `0.0.0.0` | Host interface (production file). Use `127.0.0.1` behind a reverse proxy |
+| `SIFTLY_BIND` | `0.0.0.0` | Host interface (both compose files). Use `127.0.0.1` for localhost only or behind a reverse proxy |
 | `SIFTLY_IMAGE` / `SIFTLY_TAG` | `siftly` / `latest` | Image to build or pull, e.g. `SIFTLY_IMAGE=ghcr.io/<owner>/siftly` |
 
 For `docker stack deploy`, `.env` is not read: render it first with
@@ -53,7 +53,7 @@ cp ../.env.example .env        # optional: API keys, Basic Auth
 opossum -f docker-compose.apple.yml up --build
 ```
 
-App is available at **http://localhost:3000** (bound to `127.0.0.1` only). If the port is taken, run with `SIFTLY_PORT=3100`.
+App is available at **http://localhost:3000** (listens on all interfaces; set `SIFTLY_BIND=127.0.0.1` for localhost only, and set `SIFTLY_USERNAME`/`SIFTLY_PASSWORD` if the network is untrusted). If the port is taken, run with `SIFTLY_PORT=3100`.
 
 ```bash
 opossum -f docker-compose.apple.yml logs     # logs
@@ -202,7 +202,7 @@ docker compose exec app node_modules/.bin/prisma studio
 docker/
   Dockerfile            # Multi-stage build: deps + build → lean runner image
   docker-compose.yml    # Production (Docker): service, volume, port mapping
-  docker-compose.apple.yml  # Local (Apple container + opossum), localhost only
+  docker-compose.apple.yml  # Local (Apple container + opossum)
   docker-entrypoint.sh  # Runs prisma migrate deploy then next start on boot
   .env                  # Your local secrets (gitignored — never committed)
   README.md             # This file
